@@ -2,6 +2,7 @@ import pyagrum as gum
 import pyagrum.lib.image as gumimage
 import matplotlib.pyplot as plt
 import json
+import os
 from pathlib import Path
 from typing import List, Dict, Generator
 import math
@@ -550,6 +551,70 @@ def get_best_utility(idiag: gum.InfluenceDiagram, ie: gum.ShaferShenoyLIMIDInfer
     print(f"[Maximize total utility] Best action: {best_action} with utility {best_value}")
     return best_evidence, best_action
 
+def _load_graph_nodes(path: str = "graph_nodes.txt") -> set[str]:
+    file_path = Path(path)
+    if not file_path.exists():
+        return set()
+    return {
+        line.strip()
+        for line in file_path.read_text(encoding="utf-8-sig").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+
+
+def _filter_graph(dot, selected_nodes: set[str]):
+    def node_name(value: str) -> str:
+        return value.strip('"')
+
+    graph_nodes = {
+        node_name(node.get_name())
+        for node in dot.get_nodes()
+        if node_name(node.get_name()) != "node"
+    }
+    unknown_nodes = selected_nodes - graph_nodes
+    if unknown_nodes:
+        raise ValueError(f"Unknown graph nodes: {sorted(unknown_nodes)}")
+
+    for edge in dot.get_edges():
+        if (
+            node_name(edge.get_source()) not in selected_nodes
+            or node_name(edge.get_destination()) not in selected_nodes
+        ):
+            dot.del_edge(edge.get_source(), edge.get_destination())
+
+    for node in dot.get_nodes():
+        name = node_name(node.get_name())
+        if name != "node" and name not in selected_nodes:
+            dot.del_node(node.get_name())
+
+    return dot
+
+
+def export_inference_graph(idiag, ie, evidence, output_path: Path) -> None:
+    selected_nodes = _load_graph_nodes()
+    if not selected_nodes:
+        gumimage.exportInference(
+            model=idiag,
+            filename=str(output_path),
+            engine=ie,
+            evs=evidence,
+            size="40",
+        )
+        return
+
+    import cairosvg
+
+    dot = gumimage.prepareShowInference(
+        model=idiag,
+        engine=ie,
+        evs=evidence,
+        targets=selected_nodes,
+        size="40",
+    )
+    dot = _filter_graph(dot, selected_nodes)
+    svg = gumimage.dot_as_svg_string(dot, size="40")
+    cairosvg.svg2png(bytestring=svg.encode("utf-8"), write_to=str(output_path))
+
 #####################################################################
 # Main
 #####################################################################
@@ -568,7 +633,13 @@ def run(data: dict) -> str:
 
     #gnb.showInference(idiag, evs=evidence_with_optimal_action, engine=ie, size=100)
 
-    #gumimage.exportInference(model=idiag, filename='images/inference.png', engine=ie, evs= evidence_with_optimal_action)
+    graphviz_bin = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Graphviz" / "bin"
+    if (graphviz_bin / "dot.exe").exists() and str(graphviz_bin) not in os.environ.get("PATH", ""):
+        os.environ["PATH"] = f"{graphviz_bin}{os.pathsep}{os.environ.get('PATH', '')}"
+
+    output_dir = Path("images")
+    output_dir.mkdir(exist_ok=True)
+    export_inference_graph(idiag, ie, evidence_with_optimal_action, output_dir / "inference.png")
 
     #print_cpts_posterior(idiag)
     

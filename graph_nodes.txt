@@ -1,0 +1,6 @@
+# One PyAgrum node name per line. Leave this file empty to export the full graph.
+# Examples:
+# activity_status
+# config_role
+# arthur_role
+# utility_desirability
