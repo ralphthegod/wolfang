@@ -587,7 +587,7 @@ justification(support_known_wolf, Actor, Target, [X]) :-
     obs(context, self, _, Actor),
     obs(belief, role, X, wolf),
     \+ obs(belief, role, Actor, wolf),
-    obs(event, support, Target, X).
+    obs(event, support, Target, X),
     X \= Actor.
 
 justification(retaliation, Actor, Target, []) :-
@@ -2148,12 +2148,12 @@ self(wolfang).
 event(role, wolfang, wolf).
 event(role, arthur, wolf).
 event(killed, paul).
-event(identify_declared(wolf), tony, arthur).
+event(identity_declared(wolf), tony, arthur).
 event(accuse, arthur, tony).
 event(support, ritchie, tony).
-event(identify_declared(seer), tony, tony).
-event(identify_declared(seer), arthur, arthur).
-event(identify_declared(good), arthur, alfred).
+event(identity_declared(seer), tony, tony).
+event(identity_declared(seer), arthur, arthur).
+event(identity_declared(good), arthur, alfred).
 event(support, alfred, arthur).
 event(accuse, tony, arthur).
 event(accuse, ritchie, tony).
